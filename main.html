@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lírio‑aranha vermelho</title>
+<style>
+:root{--bg:#000;--fg:#8a93a6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--fg:#8a93a6}}
+:root[data-theme="dark"]{--bg:#000;--fg:#8a93a6}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{display:block;width:min(100vw,calc(100vh * 1080 / 920));height:auto;aspect-ratio:1080/920;cursor:pointer;background:#000}
+#hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;letter-spacing:.04em;transition:opacity 1.2s;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Lírio‑aranha vermelho florescendo à noite"></canvas>
+<div id="hint">Toque para recomeçar</div>
+<script>
+(()=>{
+const W=1080,H=920,RS=.6,RW=Math.round(W*RS),RH=Math.round(H*RS),FX=540,FY=400,L=330,G=RS*RS,T=28.5;
+const cv=document.getElementById('c');cv.width=RW;cv.height=RH;
+const ctx=cv.getContext('2d'),img=ctx.createImageData(RW,RH),px=img.data;
+const buf=new Float32Array(RW*RH*3),bl=new Float32Array(RW*RH*3);
+let sd=11;const rnd=()=>{sd|=0;sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const nrm=(m=0,s=1)=>m+s*Math.sqrt(-2*Math.log(rnd()+1e-12))*Math.cos(6.2831853*rnd());
+const mk=(n,f)=>Float32Array.from({length:n},f);
+const cl=x=>x<0?0:x>1?1:x,E=x=>{x=cl(x);return x*x*(3-2*x)};
+const NP=6500,NS=7;
+const U=[],V=[],ANG=[];for(let i=0;i<6;i++){U.push(mk(NP,rnd));V.push(mk(NP,()=>rnd()*2-1));ANG.push(i*Math.PI/3+nrm(0,.07))}
+const ST=mk(1800,rnd),SG0=mk(1800,()=>nrm(0,1.6)),SG1=mk(1800,()=>nrm(0,1.6));
+const SA=[],SU=[],SJ=[],AN=[];
+for(let j=0;j<NS;j++){SA.push(j*2*Math.PI/NS-.25);SU.push(mk(900,rnd));SJ.push(mk(2700,()=>nrm(0,1.1)));AN.push(mk(420,(_,k)=>nrm(0,1)*[3,8,3][k%3]))}
+const STX=mk(900,()=>rnd()*W),STY=mk(900,()=>rnd()*H);
+const EX=mk(700,()=>(rnd()*2-1)*560),EY=mk(700,()=>(rnd()*2-1)*450+450),EZ=mk(700,()=>rnd()*2-1),TINT=mk(700,rnd);
+// lua
+const MOON=new Float32Array(RW*RH),DISC=new Float32Array(RW*RH);
+for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const dx=x/RS-800,dy=y/RS-210,d2=dx*dx+dy*dy;MOON[y*RW+x]=Math.exp(-d2/18000);DISC[y*RW+x]=cl((70-Math.sqrt(d2))/3+.5)}
+// câmera (mesa giratória)
+let CX=0,CY=0,CD=1,zoom=1;
+function cam(t,x,y,z){const a=.22*t,c=Math.cos(a),s=Math.sin(a),xr=x*c+z*s,zr=-x*s+z*c,el=(40+4*Math.sin(.3*t))*Math.PI/180;
+ const sy=y*Math.cos(el)-zr*Math.sin(el),f=zoom*(1+.0007*zr);CX=FX+(xr*f-0)+0;CY=FY-sy*f;CD=Math.min(1,Math.max(.4,.8+.2*zr/L));
+  if(zoom!==1){CX=FX+xr*f;}}
+  function add(x,y,w,r,g,b){if(x<0||y<0||x>=RW||y>=RH)return;const i=(y*RW+x)*3;buf[i]+=r*w;buf[i+1]+=g*w;buf[i+2]+=b*w}
+  function splat(X,Y,r,g,b){const x=X*RS-.5,y=Y*RS-.5,x0=Math.floor(x),y0=Math.floor(y);if(x0<-1||y0<-1||x0>=RW||y0>=RH)return;
+   const fx=x-x0,fy=y-y0;r*=G;g*=G;b*=G;add(x0,y0,(1-fx)*(1-fy),r,g,b);add(x0+1,y0,fx*(1-fy),r,g,b);add(x0,y0+1,(1-fx)*fy,r,g,b);add(x0+1,y0+1,fx*fy,r,g,b)}
+   // cor da pétala: base -> ponta
+   const RP=[[0,.55,.02,.04],[.4,1,.1,.1],[.75,1,.3,.3],[1,1,.75,.7]];let rr_=0,rg_=0,rb_=0;
+   function red(u){let k=0;while(k<2&&u>RP[k+1][0])k++;const a=RP[k],b=RP[k+1],f=cl((u-a[0])/(b[0]-a[0]));rr_=a[1]+(b[1]-a[1])*f;rg_=a[2]+(b[2]-a[2])*f;rb_=a[3]+(b[3]-a[3])*f}
+   function interp(A,u,n){const p=u*(n-1);let i=p|0;if(i>n-2)i=n-2;const f=p-i;return A[i]*(1-f)+A[i+1]*f}
+   const P={};
+   function stars(t){const n=(900*P.stars)|0;for(let k=0;k<n;k++){const tw=.25+.2*Math.sin(2*t+STX[k]);splat(STX[k],STY[k],.8*tw*2,.85*tw*2,tw*2)}}
+   function stem(t){for(let k=0;k<1800;k++){const y=-450+450*P.stem*ST[k],x=18*Math.sin(y/140)+SG0[k];cam(t,x,y,SG1[k]);const c=(.25+.5*ST[k])*CD;splat(CX,CY,.15*c,.85*c,.45*c)}}
+   const N=200,R=new Float32Array(N),Hh=new Float32Array(N);
+   function petals(t){if(P.bloom<=0)return;const top=-450+450*P.stem,x0=18*Math.sin(top/140);
+    for(let i=0;i<6;i++){const bi=E(P.bloom*1.3-i*.05);const len=L*(.22+.78*bi),ds=len/N,ca=Math.cos(ANG[i]),sa=Math.sin(ANG[i]),dir=i%2?1:-1;
+      let r=8*bi+2,h=0;for(let k=0;k<N;k++){const s=k/(N-1),be=((85-30*bi)-bi*(20*s+95*s*s))*Math.PI/180;r+=Math.cos(be)*ds;h+=Math.sin(be)*ds;R[k]=r;Hh[k]=h}
+        const glow=1+3*(1-bi)*(1-bi),u_=U[i],v_=V[i];
+          for(let k=0;k<NP;k++){const u=u_[k],v=v_[k],w=.06*len*Math.sin(Math.PI*Math.pow(u,.6)),wave=.045*len*bi*Math.sin(u*14+i*1.7+.8*Math.sin(t))*u,ph=dir*bi*1.7*u;
+             const side=v*w*Math.cos(ph)+wave,rr=interp(R,u,N),hh=interp(Hh,u,N)+v*w*Math.sin(ph);
+                cam(t,rr*ca-side*sa+x0,hh+top,rr*sa+side*ca);
+                   const ev=Math.abs(v),e=ev*ev*ev*ev,m=(.18+.95*e)*glow*(.6+.4*CD);red(u);splat(CX,CY,rr_*m,rg_*m,rb_*m)}}}
+                   function stamens(t){const g=E(P.stamen);if(g<=0)return;const top=-450+450*P.stem,x0=18*Math.sin(top/140);
+                    const rA=new Float32Array(N),hA=new Float32Array(N);let r=6,h=10;
+                     for(let k=0;k<N;k++){const s=k/(N-1),be=(32-45*s+105*s*s)*Math.PI/180;r+=Math.cos(be)*1.3*L*g/N;h+=Math.sin(be)*1.3*L*g/N;rA[k]=r;hA[k]=h}
+                      for(let j=0;j<NS;j++){const sway=7*Math.sin(1.3*t+j),ca=Math.cos(SA[j]),sa=Math.sin(SA[j]);
+                        for(let k=0;k<900;k++){const u=SU[j][k],rr=interp(rA,u,N),x=rr*ca+sway*u*u+SJ[j][k*3],y=interp(hA,u,N)+SJ[j][k*3+1],z=rr*sa+SJ[j][k*3+2];
+                           cam(t,x+x0,y+top,z);const u4=u*u*u*u,m=(.35+.5*u)*CD;splat(CX,CY,m,m*(.3+.5*u4),m*(.22+.2*u4))}
+                             const rr=rA[N-1],ex=rr*ca+sway,ey=hA[N-1],ez=rr*sa;
+                               for(let k=0;k<140;k++){cam(t,ex+AN[j][k*3]+x0,ey+AN[j][k*3+1]+top,ez+AN[j][k*3+2]);const m=1.5*g;splat(CX,CY,m,.8*m,.35*m)}}}
+                               function embers(t){const n=(700*P.stars)|0;for(let k=0;k<n;k++){let y=(EY[k]+38*t)%900;y=(y+900)%900-380;const x=EX[k]+25*Math.sin(.7*t+EZ[k]*6);
+                                cam(t,x,y,EZ[k]*300);const tw=(.5+.5*Math.sin(4*t+EX[k]))*1.5,a=TINT[k];splat(CX,CY,tw,tw*((1-a)*.25+a*.75),tw*((1-a)*.2+a*.3))}}
+                                // brilho: gaussiano separável em versão reduzida
+                                function kern(s){const r=Math.max(1,Math.ceil(s*3)),k=new Float32Array(2*r+1);let sum=0;for(let i=-r;i<=r;i++){k[i+r]=Math.exp(-i*i/(2*s*s));sum+=k[i+r]}for(let i=0;i<k.length;i++)k[i]/=sum;return k}
+                                function pass(src,dst,w,h,s,hor){const k=kern(s),r=(k.length-1)/2,n=hor?w:h,m=hor?h:w,st=hor?3:w*3,ls=hor?w*3:3;
+                                 for(let l=0;l<m;l++){const base=l*ls;for(let p=0;p<n;p++){let a0=0,a1=0,a2=0;for(let q=-r;q<=r;q++){let pp=p+q;pp=pp<0?0:pp>=n?n-1:pp;const i=base+pp*st,wt=k[q+r];a0+=src[i]*wt;a1+=src[i+1]*wt;a2+=src[i+2]*wt}const o=base+p*st;dst[o]=a0;dst[o+1]=a1;dst[o+2]=a2}}}
+                                 function down(k){const w=RW/k,h=RH/k,o=new Float32Array(w*h*3),q=1/(k*k);for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const i=(y*RW+x)*3,j=(((y/k)|0)*w+((x/k)|0))*3;o[j]+=buf[i]*q;o[j+1]+=buf[i+1]*q;o[j+2]+=buf[i+2]*q}return o}
+                                 function addUp(a,k,gain){const w=RW/k,h=RH/k;for(let y=0;y<RH;y++){let sy=(y+.5)/k-.5;sy=sy<0?0:sy>h-1?h-1:sy;const y0=sy|0,y1=y0+1<h?y0+1:y0,fy=sy-y0;
+                                  for(let x=0;x<RW;x++){let sx=(x+.5)/k-.5;sx=sx<0?0:sx>w-1?w-1:sx;const x0=sx|0,x1=x0+1<w?x0+1:x0,fx=sx-x0,i=(y*RW+x)*3;
+                                    for(let c=0;c<3;c++){const v=(a[(y0*w+x0)*3+c]*(1-fx)+a[(y0*w+x1)*3+c]*fx)*(1-fy)+(a[(y1*w+x0)*3+c]*(1-fx)+a[(y1*w+x1)*3+c]*fx)*fy;bl[i+c]+=v*gain}}}}
+                                    function bloom(){bl.set(buf);let m=down(2),tmp=new Float32Array(m.length);pass(m,tmp,RW/2,RH/2,2.5*RS,true);pass(tmp,m,RW/2,RH/2,2.5*RS,false);addUp(m,2,1.1);
+                                     let w=down(4);tmp=new Float32Array(w.length);pass(w,tmp,RW/4,RH/4,6*RS,true);pass(tmp,w,RW/4,RH/4,8*RS,false);addUp(w,4,2.4)}
+                                     function finish(t){const fl=1+.08*Math.sin(2*t),fd=1-P.fade,s=P.stars;
+                                      for(let p=0;p<RW*RH;p++){const mo=MOON[p],di=DISC[p],gr=(mo*.12+di*.14)*s+.012,gg=(mo*.01+di*.012)*s+.01,gb=(mo*.04+di*.035)*s+.03,i=p*3,o=p*4;
+                                        const r=bl[i]*fl,g=bl[i+1]*fl,b=bl[i+2]*fl;
+                                          px[o]=255*cl((2.2*r/(1+2.2*r)+gr)*fd);px[o+1]=255*cl((2.2*g/(1+2.2*g)+gg)*fd);px[o+2]=255*cl((2.2*b/(1+2.2*b)+gb)*fd);px[o+3]=255}
+                                           ctx.putImageData(img,0,0)}
+                                           function frame(t){P.stem=E((t-.3)/3.2);P.bloom=cl((t-3)/6.5);P.stamen=cl((t-8.5)/4);P.stars=E(t/3);P.fade=E((t-26.3)/1.8);zoom=1+1.6*E((t-17)/8);
+                                            buf.fill(0);stars(t);stem(t);petals(t);stamens(t);embers(t);bloom();finish(t)}
+                                            let t0=performance.now();
+                                            function loop(now){let t=(now-t0)/1000;if(t>T){t0=now;t=0}frame(t);requestAnimationFrame(loop)}
+                                            requestAnimationFrame(loop);
+                                            const restart=()=>{t0=performance.now()};
+                                            cv.addEventListener('click',restart);addEventListener('keydown',e=>{if(e.key==='r'||e.key==='R'||e.key===' ')restart()});
+                                            setTimeout(()=>{const h=document.getElementById('hint');if(h)h.style.opacity='0'},6000);
+                                            })();
+                                            </script>
+                                            </body>
+                                            </html>
